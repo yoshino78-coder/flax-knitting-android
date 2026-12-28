@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flax編み物</title>
+<style>
+:root{--cream:#f7f0e1;--paper:#fffaf0;--teal:#14635d;--teal2:#1d857c;--rust:#b5502a;--ink:#33302a;--muted:#7a7264;--line:#e3d7bf}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;background:var(--teal);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;z-index:5}
+header h1{font-size:18px;margin:0;flex:1}
+header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
+.banner{border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:16px;background:#efe3c8}
+.banner svg{display:block;width:100%;height:auto}
+h2.shelf{font-size:16px;color:var(--teal);margin:20px 4px 10px;border-left:5px solid var(--rust);padding-left:8px}
+.books{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.book{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;min-height:132px;position:relative;cursor:pointer;box-shadow:0 2px 6px rgba(90,70,30,.08)}
+.book:active{transform:scale(.98)}
+.book .spine{width:10px;border-radius:5px;position:absolute;left:0;top:0;bottom:0}
+.book h3{margin:2px 0 6px 10px;font-size:17px}
+.book p{margin:0 0 0 10px;color:var(--muted);font-size:13px;line-height:1.5}
+.badge{display:inline-block;background:var(--rust);color:#fff;font-size:11px;border-radius:20px;padding:2px 9px;margin:0 0 6px 10px}
+.bar{height:8px;background:#eadfc6;border-radius:5px;overflow:hidden;margin:12px 0 4px 10px}
+.bar i{display:block;height:100%;background:var(--teal2);width:0}
+.pct{font-size:12px;color:var(--muted);margin-left:10px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.next{background:var(--teal);color:#fff;border-radius:16px;padding:18px;text-align:center;margin-bottom:14px}
+.next .small{font-size:13px;opacity:.85}
+.next .big{font-size:30px;font-weight:700;margin:6px 0}
+.next .sub{font-size:14px;opacity:.9}
+.rowmeta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap;gap:6px}
+.stitches{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:6px 0}
+.st{width:34px;height:40px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-size:15px;color:var(--muted);padding:0}
+.st.done{background:#dcebe4;border-color:var(--teal2);color:var(--teal)}
+.st.now{border-color:var(--rust);border-width:2.5px;color:var(--rust);font-weight:700;box-shadow:0 0 0 3px rgba(181,80,42,.18)}
+.st.inc{background:#f7e3d3}.st.dec{background:#f3d9d9}.st.garter{background:#e8e2f2}.st.purl{background:#eef0e6}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);justify-content:center;margin-top:8px}
+.controls{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;margin:16px 0}
+.controls button,.widebtn{border:0;border-radius:12px;padding:15px 8px;font-size:16px;background:#eadfc6;color:var(--ink)}
+.controls .primary{background:var(--rust);color:#fff;font-weight:700;font-size:18px}
+.widebtn{width:100%;background:var(--teal);color:#fff;font-weight:700;margin:6px 0}
+.timer{display:flex;align-items:center;gap:12px;font-size:16px}
+.timer b{font-size:22px;font-variant-numeric:tabular-nums}
+.timer button{border:0;background:#eadfc6;border-radius:9px;padding:9px 14px;font-size:14px}
+label.check{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+label.check input{width:22px;height:22px;accent-color:var(--teal)}
+textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;background:#fff;font-family:inherit}
+.term h3{margin:0 0 6px;color:var(--teal);font-size:16px}
+.term p{margin:0;line-height:1.65;font-size:14px}
+.hidden{display:none}
+.note{font-size:13px;color:var(--muted);line-height:1.6}
+.done-msg{text-align:center;font-size:20px;color:var(--teal);font-weight:700;padding:18px 0}
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="hidden">‹ 棚</button>
+  <h1 id="title">Flax編み物図書室</h1>
+  <button id="termsBtn">用語</button>
+</header>
+<main id="app"></main>
+
+<script>
+"use strict";
+/* ---------- 編み図モデル（簡略化モデル） ----------
+   Flax (Tin Can Knits, worsted, size L) の目数推移
+   作り目90 → ヨーク284 → 胴188 → 袖68→42 を再現。
+   段数は目安で、長さは試着しながら調整する前提。 */
+const A={k:{s:"表",label:"表編み"},p:{s:"裏",label:"裏編み"},inc:{s:"増",label:"増し目（M1）"},
+ dec:{s:"減",label:"減し目"},g:{s:"ガ",label:"ガーター（裏編み）"},co:{s:"作",label:"作り目"},
+ ribk:{s:"表",label:"表編み（リブ）"},ribp:{s:"裏",label:"裏編み（リブ）"}};
+
+function row(section,label,actions,note){return{section,label,actions,note:note||""}}
+function rep(a,n){return Array(n).fill(a)}
+function ribRow(section,label,n){const a=[];for(let i=0;i<n;i++)a.push(Math.floor(i/2)%2?"ribp":"ribk");return row(section,label,a)}
+
+function practiceRows(){
+  const r=[row("準備","作り目 20目",rep("co",20),"輪針の両端をそろえて、20目作るよ。")];
+  for(let i=1;i<=10;i++)r.push(row("表編みの練習","表編み "+i+"段目 / 10段",rep("k",20)));
+  for(let i=1;i<=10;i++)r.push(row("裏編みの練習","裏編み "+i+"段目 / 10段",rep("p",20)));
+  r.push(row("ゲージ確認","ゲージを測る",["co"],"10cmで約18目が目安。測ったらタップして完了だよ。"));
+  return r;
+}
+
+function flaxRows(){
+  const r=[];
+  r.push(row("襟・作り目","作り目 90目",rep("co",90),"輪にしてねじれていないか確認してね。"));
+  r.push(row("ヨーク","セットアップ段（90→92目）",(()=>{const a=rep("k",92);a[22]="inc";a[68]="inc";return a})(),
+    "ラグランラインの位置にマーカーを入れるよ。"));
+  let sts=92;
+  for(let i=1;i<=24;i++){
+    // 増し目段: 4本のラグランライン両側で増し目（+8目）、ライン自体はガーター
+    sts+=8;
+    const a=rep("k",sts);
+    [0.18,0.42,0.68,0.92].forEach(f=>{
+      const c=Math.min(sts-2,Math.max(1,Math.round(sts*f)));
+      a[c-1]="inc";a[c]="g";a[c+1]="inc";
+    });
+    r.push(row("ヨーク","増し目段 "+i+" / 24（"+sts+"目）",a,i===24?"ヨーク完了。次は袖分けだよ。":""));
+    if(i<24){
+      const b=rep("k",sts);
+      [0.18,0.42,0.68,0.92].forEach(f=>{const c=Math.min(sts-1,Math.max(0,Math.round(sts*f)));b[c]="g";});
+      r.push(row("ヨーク","休み段 "+i+" / 23（"+sts+"目）",b));
+    }
+  }
+  r.push(row("袖分け","袖を別糸に休ませて胴を輪にする（188目）",rep("k",188),
+    "袖の目を別糸に移し、脇に作り目を足して胴188目で輪編みを続けるよ。"));
+  for(let i=1;i<=60;i++)r.push(row("胴","胴 "+i+"段目 / 60段（188目）",rep("k",188),
+    i===60?"長さは試着して調整してね。短ければ段を足して大丈夫。":""));
+  for(let i=1;i<=10;i++)r.push(ribRow("裾リブ","裾リブ "+i+"段目 / 10段（188目）",188));
+  r.push(row("裾","伏せ止め",["co"],"伸びる伏せ止めがおすすめ。終わったらタップ。"));
+  for(const side of ["袖1","袖2"]){
+    let s=68;
+    r.push(row(side,side+"を針に戻す（68目）",rep("k",68),"脇から目を拾って輪にするよ。"));
+    let plain=0,decCount=0;
+    while(s>42){
+      for(let j=0;j<5&&s>42;j++){plain++;r.push(row(side,side+" 平編み（"+s+"目）",rep("k",s)));}
+      s-=2;decCount++;
+      const a=rep("k",s);a[0]="dec";a[s-1]="dec";
+      r.push(row(side,side+" 減し目段 "+decCount+" / 13（"+s+"目）",a));
+    }
+    for(let i=1;i<=10;i++)r.push(ribRow(side+" 袖口リブ",side+" 袖口リブ "+i+"段目 / 10段（42目）",42));
+    r.push(row(side,side+" 伏せ止め",["co"],"終わったらタップ。"));
+  }
+  r.push(row("仕上げ","糸始末と水通し",["co"],"糸端を始末して、水通しして形を整えたら完成だよ。"));
+  return r;
+}
+
+const CHAPTERS={
+  practice:{title:"練習編",desc:"作り目20目 → 表編み10段 → 裏編み10段 → ゲージ確認",color:"#1d857c",
+    rows:practiceRows(),
+    checks:["毛糸（アメリー）を用意した","10号・40cmの輪針を用意した","段数マーカーを用意した"]},
+  flax:{title:"Flax セーター",desc:"Tin Can Knits Flax（worsted）サイズL。作り目90目から一目ずつ進めるよ。",color:"#b5502a",
+    rows:flaxRows(),
+    checks:["アメリー ベージュ 13玉（同じロット）","6号・40cm／80cmの輪針","10号・40cm／80cmの輪針","マーカー・とじ針・メジャー"]}
+};
+const WISH=[
+ {title:"Birdseye Crew",badge:"Flaxの次",color:"#14635d",
+  desc:"小さな鳥モチーフの編み込み。渡り糸が短く、初めての編み込みに向いてるよ。",
+  detail:"Natascha Tulloch のパターン（英語、Ravelry）。worsted、ラグラン、身頃と袖を別々に編んでから合体する作り。Flaxが終わったら編み図を買って、この棚から編めるようにしようね。"},
+ {title:"King Salmon / Halibut",badge:"",color:"#7a5c2e",
+  desc:"大きなサーモンモチーフの丸ヨーク編み込み。Birdseyeの次に挑戦だよ。",
+  detail:"Caitlin Hunter のパターン。大きなモチーフで渡り糸が長くなるから、編み込みに慣れてからがおすすめだよ。"}
+];
+const TERMS=[
+ ["作り目","編み始めに針へ最初の目を作ること。Flaxは90目から始まるよ。"],
+ ["表編み","針を手前から入れて糸を引き出す、基本の編み方。編み地の表側にV字が見えるよ。"],
+ ["裏編み","糸を手前に置いて針を入れる編み方。表側には横線（波）が見えるよ。"],
+ ["輪編み","輪針で筒状に編む方法。セーターをとじはぎなしで編めるよ。"],
+ ["増し目（M1）","段の途中の渡り糸をすくって1目増やす方法。ヨークで目数を増やすときに使うよ。"],
+ ["減し目","2目を1目にまとめて目数を減らす方法。袖で少しずつ細くするときに使うよ。"],
+ ["ガーター編み","表編みだけ（輪編みでは表と裏を交互）でできる、横じまの編み地。Flaxのラグランラインに入るよ。"],
+ ["リブ編み","表2目・裏2目を繰り返す伸縮のある編み地。裾や袖口に使うよ。"],
+ ["ゲージ","10cm四方に何目・何段あるかの密度。Flaxは10cmで約18目が目安だよ。"],
+ ["マーカー","段の始まりや増し目の位置を示す小さな輪。目と目の間に入れて使うよ。"],
+ ["伏せ止め","編み終わりの目をほどけないように止める方法。裾は伸びる伏せ止めがおすすめだよ。"],
+ ["別糸に休ませる","袖の目を別の糸に移して、後で編むまで置いておくことだよ。"]
+];
+
+/* ---------- 状態（localStorage） ---------- */
+const KEY="flax-knitting-v1";
+let state=JSON.parse(localStorage.getItem(KEY)||"{}");
+function chState(id){
+  if(!state[id])state[id]={row:0,st:0,seconds:0,memo:"",checks:{}};
+  return state[id];
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function totalSts(ch){return ch.rows.reduce((n,r)=>n+r.actions.length,0)}
+function doneSts(ch,s){
+  let n=0;for(let i=0;i<s.row&&i<ch.rows.length;i++)n+=ch.rows[i].actions.length;
+  return n+s.st;
+}
+function fmtTime(sec){
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  return (h?h+":":"")+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+
+/* ---------- 画面 ---------- */
+const app=document.getElementById("app"),titleEl=document.getElementById("title"),
+      backBtn=document.getElementById("backBtn");
+let timerId=null,timerChapter=null;
+
+function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;timerChapter=null;save();}}
+backBtn.onclick=()=>{location.hash=""};
+document.getElementById("termsBtn").onclick=()=>{location.hash="terms"};
+
+function bannerSVG(){
+  return `<div class="banner"><svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="760" height="220" fill="#f3e6c8"/>
+  <circle cx="640" cy="52" r="34" fill="#e8a13a"/>
+  <path d="M0 150 Q180 70 360 140 T760 120 V220 H0 Z" fill="#1d857c" opacity=".75"/>
+  <path d="M0 180 Q220 120 430 175 T760 165 V220 H0 Z" fill="#14635d"/>
+  <g stroke="#8a5a33" stroke-width="5" stroke-linecap="round">
+    <line x1="120" y1="38" x2="235" y2="150"/><line x1="255" y1="38" x2="165" y2="155"/></g>
+  <circle cx="196" cy="140" r="52" fill="#b5502a"/>
+  <g fill="none" stroke="#8f3c1e" stroke-width="5">
+    <path d="M150 118 Q196 92 242 118"/><path d="M146 142 Q196 116 246 142"/>
+    <path d="M154 166 Q196 142 238 166"/><path d="M172 96 Q160 140 178 184"/>
+    <path d="M220 96 Q234 140 216 184"/></g>
+  <path d="M248 160 Q330 190 420 168" fill="none" stroke="#b5502a" stroke-width="5" stroke-linecap="round"/>
+  <text x="430" y="78" font-size="34" fill="#14635d" font-weight="bold">編み物図書室</text>
+  <text x="432" y="112" font-size="17" fill="#7a7264">一目ずつ、自分のペースで</text>
+  </svg></div>`;
+}
+
+function renderShelf(){
+  stopTimer();backBtn.classList.add("hidden");titleEl.textContent="Flax編み物図書室";
+  let h=bannerSVG()+`<h2 class="shelf">編んでる棚</h2><div class="books">`;
+  for(const id of Object.keys(CHAPTERS)){
+    const ch=CHAPTERS[id],s=chState(id);
+    const pct=Math.min(100,Math.round(doneSts(ch,s)/totalSts(ch)*100));
+    h+=`<div class="book" onclick="location.hash='ch/${id}'">
+      <div class="spine" style="background:${ch.color}"></div>
+      <h3>${ch.title}</h3><p>${ch.desc}</p>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <span class="pct">${pct}% ・ 累計 ${fmtTime(s.seconds)}</span></div>`;
+  }
+  h+=`</div><h2 class="shelf">編みたい棚</h2><div class="books">`;
+  WISH.forEach((w,i)=>{
+    h+=`<div class="book" onclick="location.hash='wish/${i}'">
+      <div class="spine" style="background:${w.color}"></div>
+      ${w.badge?`<span class="badge">${w.badge}</span>`:""}
+      <h3>${w.title}</h3><p>${w.desc}</p></div>`;
+  });
+  h+=`</div><p class="note" style="margin-top:18px">進み具合・タイマー・メモはこのアプリの中に保存されるよ。オフラインでも使えるぞ。</p>`;
+  app.innerHTML=h;window.scrollTo(0,0);
+}
+
+function renderWish(i){
+  stopTimer();backBtn.classList.remove("hidden");
+  const w=WISH[i];titleEl.textContent=w.title;
+  app.innerHTML=`<div class="card">${w.badge?`<span class="badge" style="margin-left:0">${w.badge}</span>`:""}
+    <h3 style="margin:4px 0 10px">${w.title}</h3><p style="line-height:1.7">${w.detail}</p>
+    <p class="note">編み図を用意したら、このアプリに段ごとのガイドを追加できるよ。</p></div>`;
+  window.scrollTo(0,0);
+}
+
+function renderTerms(){
+  stopTimer();backBtn.classList.remove("hidden");titleEl.textContent="用語カード";
+  app.innerHTML=TERMS.map(t=>`<div class="card term"><h3>${t[0]}</h3><p>${t[1]}</p></div>`).join("");
+  window.scrollTo(0,0);
+}
+
+function nextActionText(ch,s){
+  const r=ch.rows[s.row];if(!r)return null;
+  const a=r.actions[s.st];let run=0;
+  while(s.st+run<r.actions.length&&r.actions[s.st+run]===a)run++;
+  return {a,run,label:A[a].label};
+}
+
+function renderChapter(id){
+  const ch=CHAPTERS[id],s=chState(id);
+  backBtn.classList.remove("hidden");titleEl.textContent=ch.title;
+  const finished=s.row>=ch.rows.length;
+  const pct=Math.min(100,Math.round(doneSts(ch,s)/totalSts(ch)*100));
+  let h=`<div class="bar" style="margin:4px 0"><i style="width:${pct}%"></i></div>
+    <div class="rowmeta"><span>進捗 ${pct}%</span><span>${Math.min(s.row+1,ch.rows.length)} / ${ch.rows.length} 段</span></div>`;
+  if(finished){
+    h+=`<div class="card"><div class="done-msg">完成だよ。おつかれさま！</div>
+      <p class="note" style="text-align:center">累計 ${fmtTime(s.seconds)}</p>
+      <button class="widebtn" onclick="resetChapter('${id}')">最初からやり直す</button></div>`;
+  }else{
+    const r=ch.rows[s.row],nx=nextActionText(ch,s);
+    h+=`<div class="next"><div class="small">${r.section} ・ ${r.label}</div>
+      <div class="big">次は${nx.run>1?nx.run+"目 ":""}${nx.label}</div>
+      <div class="sub">${s.st+1} / ${r.actions.length} 目目</div></div>`;
+    if(r.note)h+=`<div class="card"><p style="margin:0;line-height:1.65">${r.note}</p></div>`;
+    h+=`<div class="card"><div class="stitches">`+
+      r.actions.map((a,i)=>{
+        const cls=["st",a==="inc"?"inc":a==="dec"?"dec":a==="g"?"garter":(a==="p"||a==="ribp")?"purl":"",
+          i<s.st?"done":i===s.st?"now":""].join(" ");
+        return `<button class="${cls}" title="${A[a].label}" onclick="tapStitch('${id}',${i})">${A[a].s}</button>`;
+      }).join("")+`</div>
+      <div class="legend"><span>表=表編み</span><span>裏=裏編み</span><span>増=増し目</span><span>減=減し目</span><span>ガ=ガーター</span></div>
+      <div class="controls">
+        <button onclick="stepBack('${id}')">‹ 1目戻る</button>
+        <button class="primary" onclick="stepForward('${id}')">1目進む ›</button>
+        <button onclick="finishRow('${id}')">段を終える</button>
+      </div>
+      <p class="note" style="text-align:center;margin:0">目をタップするとそこまで進むよ</p></div>`;
+  }
+  h+=`<div class="card"><div class="timer"><span>編んだ時間</span><b id="clock">${fmtTime(s.seconds)}</b>
+    <button id="timerBtn" onclick="toggleTimer('${id}')">${timerChapter===id?"止める":"始める"}</button></div></div>`;
+  h+=`<div class="card"><h3 style="margin:0 0 6px">準備チェック</h3>`+
+    ch.checks.map((c,i)=>`<label class="check"><input type="checkbox" ${s.checks[i]?"checked":""}
+      onchange="toggleCheck('${id}',${i},this.checked)"><span>${c}</span></label>`).join("")+`</div>`;
+  h+=`<div class="card"><h3 style="margin:0 0 8px">メモ</h3>
+    <textarea id="memo" placeholder="段数の変更、糸の残り、気づいたことなど">${s.memo.replace(/</g,"&lt;")}</textarea></div>`;
+  app.innerHTML=h;
+  const memo=document.getElementById("memo");
+  memo.addEventListener("input",()=>{s.memo=memo.value;save();});
+}
+
+function advance(id,n){
+  const ch=CHAPTERS[id],s=chState(id);
+  while(n>0&&s.row<ch.rows.length){
+    const left=ch.rows[s.row].actions.length-s.st;
+    if(n<left){s.st+=n;n=0;}
+    else{n-=left;s.row++;s.st=0;}
+  }
+  save();renderChapter(id);
+}
+function stepForward(id){advance(id,1)}
+function finishRow(id){const ch=CHAPTERS[id],s=chState(id);
+  if(s.row<ch.rows.length)advance(id,ch.rows[s.row].actions.length-s.st);}
+function tapStitch(id,i){const s=chState(id);if(i>=s.st)advance(id,i-s.st+1);}
+function stepBack(id){
+  const ch=CHAPTERS[id],s=chState(id);
+  if(s.st>0)s.st--;
+  else if(s.row>0){s.row--;s.st=ch.rows[s.row].actions.length-1;}
+  save();renderChapter(id);
+}
+function resetChapter(id){
+  if(confirm("進み具合を最初に戻す？メモとチェックは残るよ。")){
+    const s=chState(id);s.row=0;s.st=0;save();renderChapter(id);
+  }
+}
+function toggleCheck(id,i,v){chState(id).checks[i]=v;save();}
+function toggleTimer(id){
+  if(timerChapter===id){stopTimer();renderChapter(id);return;}
+  stopTimer();timerChapter=id;
+  timerId=setInterval(()=>{
+    const s=chState(id);s.seconds++;save();
+    const c=document.getElementById("clock");if(c)c.textContent=fmtTime(s.seconds);
+  },1000);
+  renderChapter(id);
+}
+
+function route(){
+  const h=location.hash.replace(/^#/,"");
+  if(h.startsWith("ch/"))renderChapter(h.slice(3));
+  else if(h.startsWith("wish/"))renderWish(+h.slice(5));
+  else if(h==="terms")renderTerms();
+  else renderShelf();
+}
+window.addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>
