@@ -23,7 +23,7 @@ echo "== リソースをコンパイル =="
   --manifest app/src/main/AndroidManifest.xml \
   -A app/src/main/assets \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0 \
+  --version-code 2 --version-name 1.1 \
   "$WORK/res.zip"
 
 echo "== Javaをコンパイル =="
