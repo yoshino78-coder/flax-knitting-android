@@ -51,6 +51,14 @@ textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:1
 .term p{margin:0;line-height:1.65;font-size:14px}
 .hidden{display:none}
 .note{font-size:13px;color:var(--muted);line-height:1.6}
+input[type=text],input[type=number],select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;background:#fff;font-family:inherit}
+.field{margin-bottom:12px}.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.group{border:1px dashed var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:#fffdf6}
+.group .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{border:0;background:#eadfc6;border-radius:8px;padding:8px 11px;font-size:13px}
+.mini.danger{background:#f3d9d9;color:#8f2f1e}
+.bookbtns{display:flex;gap:8px;margin:10px 0 0 10px}
+.summary{background:#dcebe4;border-radius:12px;padding:12px 14px;font-size:15px;margin:12px 0}
 .done-msg{text-align:center;font-size:20px;color:var(--teal);font-weight:700;padding:18px 0}
 </style>
 </head>
@@ -70,7 +78,7 @@ textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:1
    段数は目安で、長さは試着しながら調整する前提。 */
 const A={k:{s:"表",label:"表編み"},p:{s:"裏",label:"裏編み"},inc:{s:"増",label:"増し目（M1）"},
  dec:{s:"減",label:"減し目"},g:{s:"ガ",label:"ガーター（裏編み）"},co:{s:"作",label:"作り目"},
- ribk:{s:"表",label:"表編み（リブ）"},ribp:{s:"裏",label:"裏編み（リブ）"}};
+ ribk:{s:"表",label:"表編み（リブ）"},ribp:{s:"裏",label:"裏編み（リブ）"},free:{s:"自",label:"自由記述"}};
 
 function row(section,label,actions,note){return{section,label,actions,note:note||""}}
 function rep(a,n){return Array(n).fill(a)}
@@ -167,6 +175,30 @@ function chState(id){
   return state[id];
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function esc(t){return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+const TYPES={k:"表編み",p:"裏編み",g:"ガーター編み",rib:"リブ編み（表2・裏2）",inc:"増し目",dec:"減し目",co:"作り目",free:"自由記述"};
+function customPatterns(){if(!Array.isArray(state.customPatterns))state.customPatterns=[];return state.customPatterns}
+function buildCustomRows(pat){
+  const r=[];
+  pat.groups.forEach(gr=>{
+    const name=gr.name||TYPES[gr.type]||"段";
+    for(let i=1;i<=gr.reps;i++){
+      let actions;
+      if(gr.type==="rib"){actions=[];for(let j=0;j<gr.sts;j++)actions.push(Math.floor(j/2)%2?"ribp":"ribk");}
+      else actions=rep(gr.type,gr.sts);
+      const rowObj=row(name,name+" "+i+"段目 / "+gr.reps+"段（"+gr.sts+"目）",actions);
+      if(gr.type==="free")rowObj.freeLabel=name;
+      r.push(rowObj);
+    }
+  });
+  return r;
+}
+function getChapter(id){
+  if(CHAPTERS[id])return CHAPTERS[id];
+  const pat=customPatterns().find(x=>x.id===id);
+  if(!pat)return null;
+  return {title:pat.title,desc:pat.memo||"",color:"#7a5c2e",rows:buildCustomRows(pat),checks:[],custom:pat};
+}
 function totalSts(ch){return ch.rows.reduce((n,r)=>n+r.actions.length,0)}
 function doneSts(ch,s){
   let n=0;for(let i=0;i<s.row&&i<ch.rows.length;i++)n+=ch.rows[i].actions.length;
@@ -209,7 +241,7 @@ function renderShelf(){
   stopTimer();backBtn.classList.add("hidden");titleEl.textContent="Flax編み物図書室";
   let h=bannerSVG()+`<h2 class="shelf">編んでる棚</h2><div class="books">`;
   for(const id of Object.keys(CHAPTERS)){
-    const ch=CHAPTERS[id],s=chState(id);
+    const ch=getChapter(id),s=chState(id);
     const pct=Math.min(100,Math.round(doneSts(ch,s)/totalSts(ch)*100));
     h+=`<div class="book" onclick="location.hash='ch/${id}'">
       <div class="spine" style="background:${ch.color}"></div>
@@ -217,7 +249,22 @@ function renderShelf(){
       <div class="bar"><i style="width:${pct}%"></i></div>
       <span class="pct">${pct}% ・ 累計 ${fmtTime(s.seconds)}</span></div>`;
   }
-  h+=`</div><h2 class="shelf">編みたい棚</h2><div class="books">`;
+  for(const pat of customPatterns()){
+    const ch=getChapter(pat.id),st=chState(pat.id);
+    const pct=totalSts(ch)?Math.min(100,Math.round(doneSts(ch,st)/totalSts(ch)*100)):0;
+    h+=`<div class="book" onclick="location.hash='ch/${pat.id}'">
+      <div class="spine" style="background:#7a5c2e"></div>
+      <span class="badge">自分の編み図</span>
+      <h3>${esc(pat.title)}</h3><p>${esc(pat.memo||"")} 全${ch.rows.length}段・${totalSts(ch)}目</p>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <span class="pct">${pct}% ・ 累計 ${fmtTime(st.seconds)}</span>
+      <div class="bookbtns">
+        <button class="mini" onclick="event.stopPropagation();location.hash='edit/${pat.id}'">編集</button>
+        <button class="mini danger" onclick="event.stopPropagation();deletePattern('${pat.id}')">削除</button>
+      </div></div>`;
+  }
+  h+=`</div><button class="widebtn" style="margin-top:14px" onclick="location.hash='new'">＋ 編み図を登録</button>
+  <h2 class="shelf">編みたい棚</h2><div class="books">`;
   WISH.forEach((w,i)=>{
     h+=`<div class="book" onclick="location.hash='wish/${i}'">
       <div class="spine" style="background:${w.color}"></div>
@@ -247,11 +294,11 @@ function nextActionText(ch,s){
   const r=ch.rows[s.row];if(!r)return null;
   const a=r.actions[s.st];let run=0;
   while(s.st+run<r.actions.length&&r.actions[s.st+run]===a)run++;
-  return {a,run,label:A[a].label};
+  return {a,run,label:(a==="free"&&r.freeLabel)?r.freeLabel:A[a].label};
 }
 
 function renderChapter(id){
-  const ch=CHAPTERS[id],s=chState(id);
+  const ch=getChapter(id);if(!ch){location.hash="";return;}const s=chState(id);
   backBtn.classList.remove("hidden");titleEl.textContent=ch.title;
   const finished=s.row>=ch.rows.length;
   const pct=Math.min(100,Math.round(doneSts(ch,s)/totalSts(ch)*100));
@@ -263,10 +310,10 @@ function renderChapter(id){
       <button class="widebtn" onclick="resetChapter('${id}')">最初からやり直す</button></div>`;
   }else{
     const r=ch.rows[s.row],nx=nextActionText(ch,s);
-    h+=`<div class="next"><div class="small">${r.section} ・ ${r.label}</div>
-      <div class="big">次は${nx.run>1?nx.run+"目 ":""}${nx.label}</div>
+    h+=`<div class="next"><div class="small">${esc(r.section)} ・ ${esc(r.label)}</div>
+      <div class="big">次は${nx.run>1?nx.run+"目 ":""}${esc(nx.label)}</div>
       <div class="sub">${s.st+1} / ${r.actions.length} 目目</div></div>`;
-    if(r.note)h+=`<div class="card"><p style="margin:0;line-height:1.65">${r.note}</p></div>`;
+    if(r.note)h+=`<div class="card"><p style="margin:0;line-height:1.65">${esc(r.note)}</p></div>`;
     h+=`<div class="card"><div class="stitches">`+
       r.actions.map((a,i)=>{
         const cls=["st",a==="inc"?"inc":a==="dec"?"dec":a==="g"?"garter":(a==="p"||a==="ribp")?"purl":"",
@@ -283,18 +330,19 @@ function renderChapter(id){
   }
   h+=`<div class="card"><div class="timer"><span>編んだ時間</span><b id="clock">${fmtTime(s.seconds)}</b>
     <button id="timerBtn" onclick="toggleTimer('${id}')">${timerChapter===id?"止める":"始める"}</button></div></div>`;
-  h+=`<div class="card"><h3 style="margin:0 0 6px">準備チェック</h3>`+
+  if(ch.checks.length)h+=`<div class="card"><h3 style="margin:0 0 6px">準備チェック</h3>`+
     ch.checks.map((c,i)=>`<label class="check"><input type="checkbox" ${s.checks[i]?"checked":""}
-      onchange="toggleCheck('${id}',${i},this.checked)"><span>${c}</span></label>`).join("")+`</div>`;
+      onchange="toggleCheck('${id}',${i},this.checked)"><span>${esc(c)}</span></label>`).join("")+`</div>`;
+  if(ch.custom)h+=`<div class="card"><button class="widebtn" onclick="location.hash='edit/${id}'">この編み図を編集</button></div>`;
   h+=`<div class="card"><h3 style="margin:0 0 8px">メモ</h3>
-    <textarea id="memo" placeholder="段数の変更、糸の残り、気づいたことなど">${s.memo.replace(/</g,"&lt;")}</textarea></div>`;
+    <textarea id="memo" placeholder="段数の変更、糸の残り、気づいたことなど">${esc(s.memo)}</textarea></div>`;
   app.innerHTML=h;
   const memo=document.getElementById("memo");
   memo.addEventListener("input",()=>{s.memo=memo.value;save();});
 }
 
 function advance(id,n){
-  const ch=CHAPTERS[id],s=chState(id);
+  const ch=getChapter(id),s=chState(id);
   while(n>0&&s.row<ch.rows.length){
     const left=ch.rows[s.row].actions.length-s.st;
     if(n<left){s.st+=n;n=0;}
@@ -303,11 +351,11 @@ function advance(id,n){
   save();renderChapter(id);
 }
 function stepForward(id){advance(id,1)}
-function finishRow(id){const ch=CHAPTERS[id],s=chState(id);
+function finishRow(id){const ch=getChapter(id),s=chState(id);
   if(s.row<ch.rows.length)advance(id,ch.rows[s.row].actions.length-s.st);}
 function tapStitch(id,i){const s=chState(id);if(i>=s.st)advance(id,i-s.st+1);}
 function stepBack(id){
-  const ch=CHAPTERS[id],s=chState(id);
+  const ch=getChapter(id),s=chState(id);
   if(s.st>0)s.st--;
   else if(s.row>0){s.row--;s.st=ch.rows[s.row].actions.length-1;}
   save();renderChapter(id);
@@ -328,11 +376,126 @@ function toggleTimer(id){
   renderChapter(id);
 }
 
+
+/* ---------- 自分の編み図の登録・編集 ---------- */
+let formGroups=[];
+function renderPatternForm(editId){
+  stopTimer();backBtn.classList.remove("hidden");
+  const pat=editId?customPatterns().find(x=>x.id===editId):null;
+  if(editId&&!pat){location.hash="";return;}
+  titleEl.textContent=pat?"編み図を編集":"編み図を登録";
+  formGroups=pat?JSON.parse(JSON.stringify(pat.groups)):[{name:"",type:"k",sts:20,reps:10}];
+  app.innerHTML=`<div class="card">
+    <div class="field"><label>編み図の名前</label>
+      <input type="text" id="patTitle" placeholder="例：マフラー、靴下、帽子" value="${pat?esc(pat.title):""}"></div>
+    <div class="field"><label>メモ（任意）</label>
+      <input type="text" id="patMemo" placeholder="例：毛糸はアメリー、針は10号" value="${pat?esc(pat.memo||""):""}"></div>
+    <h3 style="margin:16px 0 4px">段のまとまり</h3>
+    <p class="note">「同じ編み方を何目・何段」というまとまりを、上から順に登録してね。増し目・減し目で目数が変わる場合は、まとまりを分けて目数を変えてね。</p>
+    <div id="groups"></div>
+    <button class="widebtn" style="background:#eadfc6;color:var(--ink)" onclick="addGroup()">＋ 段のまとまりを追加</button>
+    <div class="summary" id="formSummary"></div>
+    <h3 style="margin:18px 0 4px">まとめて貼り付け（任意）</h3>
+    <p class="note">1行に1まとまりで書いて「読み込む」を押すと、上の欄に入るよ。<br>
+    例：<br>作り目 40目 1段<br>リブ編み 40目 × 8段<br>表編み 40目 30段<br>減し目 38目 1段</p>
+    <textarea id="bulk" placeholder="作り目 40目 1段&#10;表編み 40目 30段"></textarea>
+    <button class="widebtn" style="background:#eadfc6;color:var(--ink)" onclick="parseBulk()">貼り付けを読み込む</button>
+    ${pat?`<p class="note">編集して段の構成が変わっても、進み具合はできるだけ残すよ。段数が減った場合は、今の位置を新しい範囲の中に収めるね。</p>`:""}
+    <button class="widebtn" onclick="savePattern(${pat?`'${pat.id}'`:"null"})">${pat?"変更を保存":"この編み図を登録"}</button>
+    ${pat?`<button class="widebtn" style="background:#f3d9d9;color:#8f2f1e" onclick="deletePattern('${pat.id}')">この編み図を削除</button>`:""}
+  </div>`;
+  renderGroups();window.scrollTo(0,0);
+}
+function renderGroups(){
+  const box=document.getElementById("groups");if(!box)return;
+  box.innerHTML=formGroups.map((gr,i)=>`<div class="group">
+    <div class="field"><label>段の名前（任意）</label>
+      <input type="text" value="${esc(gr.name)}" placeholder="例：胴、袖、模様A" oninput="formGroups[${i}].name=this.value;updateSummary()"></div>
+    <div class="field"><label>編み方</label>
+      <select onchange="formGroups[${i}].type=this.value;updateSummary()">
+      ${Object.keys(TYPES).map(t=>`<option value="${t}" ${gr.type===t?"selected":""}>${TYPES[t]}</option>`).join("")}
+      </select></div>
+    <div class="cols">
+      <div class="field"><label>目数（1段あたり）</label>
+        <input type="number" min="1" max="999" value="${gr.sts}" oninput="formGroups[${i}].sts=+this.value||0;updateSummary()"></div>
+      <div class="field"><label>繰り返し段数</label>
+        <input type="number" min="1" max="999" value="${gr.reps}" oninput="formGroups[${i}].reps=+this.value||0;updateSummary()"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="mini" onclick="moveGroup(${i},-1)">↑ 上へ</button>
+      <button class="mini" onclick="moveGroup(${i},1)">↓ 下へ</button>
+      <button class="mini danger" onclick="removeGroup(${i})">このまとまりを消す</button>
+    </div></div>`).join("");
+  updateSummary();
+}
+function updateSummary(){
+  const el=document.getElementById("formSummary");if(!el)return;
+  const rows=formGroups.reduce((n,g)=>n+(g.reps>0?g.reps:0),0);
+  const sts=formGroups.reduce((n,g)=>n+(g.sts>0&&g.reps>0?g.sts*g.reps:0),0);
+  el.textContent="合計 "+rows+"段 ・ "+sts.toLocaleString()+"目";
+}
+function addGroup(){formGroups.push({name:"",type:"k",sts:20,reps:10});renderGroups();}
+function removeGroup(i){if(formGroups.length<=1){alert("まとまりは1つ以上必要だよ。");return;}formGroups.splice(i,1);renderGroups();}
+function moveGroup(i,d){const j=i+d;if(j<0||j>=formGroups.length)return;[formGroups[i],formGroups[j]]=[formGroups[j],formGroups[i]];renderGroups();}
+function parseBulk(){
+  const text=document.getElementById("bulk").value.trim();
+  if(!text){alert("貼り付け欄が空だよ。");return;}
+  const groups=[];
+  for(const line of text.split(/\n+/)){
+    const t=line.trim();if(!t)continue;
+    const nums=(t.match(/\d+/g)||[]).map(Number);
+    if(!nums.length)continue;
+    let type="free";
+    if(/作り目/.test(t))type="co";
+    else if(/リブ/.test(t))type="rib";
+    else if(/ガーター/.test(t))type="g";
+    else if(/増し目|増目/.test(t))type="inc";
+    else if(/減し目|減目/.test(t))type="dec";
+    else if(/裏/.test(t))type="p";
+    else if(/表/.test(t))type="k";
+    const name=t.replace(/作り目|リブ編み|ガーター編み|増し目|減し目|表編み|裏編み/g,"")
+      .replace(/[\d０-９]+/g,"").replace(/[目段×xX*・\s]/g,"").trim();
+    groups.push({name:name,type:type,sts:nums[0],reps:nums[1]||1});
+  }
+  if(!groups.length){alert("読み込める行がなかったよ。「表編み 40目 30段」の形で書いてね。");return;}
+  formGroups=groups;renderGroups();
+  alert(groups.length+"まとまりを読み込んだよ。内容を確認してね。");
+}
+function savePattern(editId){
+  const title=document.getElementById("patTitle").value.trim();
+  const memo=document.getElementById("patMemo").value.trim();
+  const groups=formGroups.filter(g=>g.sts>0&&g.reps>0)
+    .map(g=>({name:(g.name||"").trim(),type:g.type,sts:Math.min(999,g.sts),reps:Math.min(999,g.reps)}));
+  if(!title){alert("編み図の名前を入れてね。");return;}
+  if(!groups.length){alert("目数と段数が入ったまとまりが1つ以上必要だよ。");return;}
+  if(editId){
+    const pat=customPatterns().find(x=>x.id===editId);
+    pat.title=title;pat.memo=memo;pat.groups=groups;
+    const ch=getChapter(editId),s=chState(editId);
+    if(s.row>=ch.rows.length){s.row=ch.rows.length;s.st=0;}
+    else if(s.st>ch.rows[s.row].actions.length)s.st=ch.rows[s.row].actions.length;
+    save();location.hash="ch/"+editId;
+  }else{
+    const id="custom-"+Date.now().toString(36);
+    customPatterns().push({id:id,title:title,memo:memo,groups:groups});
+    const s=chState(id);if(memo)s.memo=memo;
+    save();location.hash="ch/"+id;
+  }
+}
+function deletePattern(id){
+  const pat=customPatterns().find(x=>x.id===id);if(!pat)return;
+  if(!confirm("「"+pat.title+"」を削除する？進み具合も消えるよ。"))return;
+  state.customPatterns=customPatterns().filter(x=>x.id!==id);
+  delete state[id];save();location.hash="";route();
+}
+
 function route(){
   const h=location.hash.replace(/^#/,"");
   if(h.startsWith("ch/"))renderChapter(h.slice(3));
   else if(h.startsWith("wish/"))renderWish(+h.slice(5));
   else if(h==="terms")renderTerms();
+  else if(h==="new")renderPatternForm(null);
+  else if(h.startsWith("edit/"))renderPatternForm(h.slice(5));
   else renderShelf();
 }
 window.addEventListener("hashchange",route);
